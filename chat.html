@@ -100,7 +100,8 @@
     .ban-line { color: #b9e7e2; font-size: 15px; text-align: center; }
     .ban-icon { font-size: 46px; }
 
-.vid-loading { position: absolute; inset: 0 0 36px 0; z-index: 5; display: none; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: rgba(8,15,20,.9); color: #b9e7e2; font-size: 14px; text-align: center; padding: 16px; }
+button, select, input { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .vid-loading { position: absolute; inset: 0 0 36px 0; z-index: 5; display: none; flex-direction: column; gap: 12px; align-items: center; justify-content: center; background: rgba(8,15,20,.9); color: #b9e7e2; font-size: 14px; text-align: center; padding: 16px; }
     .vid-loading.show { display: flex; }
     .vid-loading .spinner { width: 40px; height: 40px; border-width: 3px; }
     .vid-loading button { background: #101c25; color: #fff; border: 1px solid #1c3340; padding: 6px 18px; border-radius: 8px; cursor: pointer; font-size: 13px; }
@@ -368,7 +369,7 @@
       if (loaded) {
         faceReady = true;
         setFaceUI('wait', '🔍 Show your face to the camera — Start unlocks after a 1-second face scan');
-        if (!faceLoopStarted) { faceLoopStarted = true; setInterval(detectFace, 120); }
+        if (!faceLoopStarted) { faceLoopStarted = true; faceLoop(); }
       } else {
         setFaceUI('no', '⚠ Face model could not load (local models/ and CDN both failed) — retrying in 10s…');
         setTimeout(initFaceCheck, 10000);
@@ -402,8 +403,17 @@
       return cy <= 0.92;
     }
 
+    // Gives the phone time to react to taps between face checks
+    // (fast while scanning, slow once verified)
+    async function faceLoop() {
+      while (true) {
+        try { await detectFace(); } catch (e) {}
+        await new Promise(r => setTimeout(r, faceFound ? 700 : 200));
+      }
+    }
+
     async function detectFace() {
-      if (detecting || !faceReady || !myStream || document.hidden) return;
+      if (detecting || busy || !faceReady || !myStream || document.hidden) return;
       if (inCall) return; // enforced only BEFORE a match; during the call anything goes
       const video = document.getElementById('myVideo');
       detecting = true;
