@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VIBEZZZ — Meet New People. Make Connections. Share Your World.</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+    body {
+      background: linear-gradient(135deg, #0b1220 0%, #0f2430 50%, #0b1220 100%);
+      min-height: 100vh;
+      color: #d9f7f3;
+      text-align: center;
+      padding: 50px 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
+    .stars { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+    .star { position: absolute; background: #67e8f9; border-radius: 50%; animation: twinkle 3s infinite ease-in-out; opacity: 0.5; }
+    @keyframes twinkle { 0%,100% { opacity: 0.25; } 50% { opacity: 0.8; } }
+    .container { position: relative; z-index: 1; max-width: 820px; margin: 0 auto; }
+    .stars-icon { font-size: 28px; color: #22d3ee; margin-bottom: 10px; }
+    h1 { font-size: 3.6rem; color: #7ee7de; letter-spacing: 5px; margin-bottom: 12px; text-shadow: 0 0 30px rgba(34,211,238,0.35); }
+    .subtitle { font-size: 1.15rem; color: #86c8c2; margin-bottom: 35px; }
+
+    /* Interest box */
+    .interest-box {
+      background: rgba(20,45,55,0.55);
+      border: 1px solid rgba(34,211,238,0.22);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 35px;
+    }
+    .interest-box label { display: block; font-size: 15px; color: #b9ece6; margin-bottom: 10px; font-weight: 600; }
+    .interest-box input {
+      width: 100%; max-width: 480px;
+      padding: 14px 20px;
+      border-radius: 30px;
+      border: 1px solid #1c3340;
+      background: #101c25;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      text-align: center;
+    }
+    .interest-box input::placeholder { color: #5d828c; }
+    .interest-hint { font-size: 12px; color: #5d828c; margin-top: 10px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+    .chip {
+      background: #101c25; border: 1px solid #1c3340; color: #99e6dd;
+      padding: 6px 14px; border-radius: 20px; font-size: 13px; cursor: pointer;
+    }
+    .chip:hover, .chip.active { background: rgba(14,165,183,0.25); border-color: #22d3ee; }
+
+    .buttons { display: flex; flex-direction: column; gap: 18px; align-items: center; margin-bottom: 45px; }
+    .video-btn {
+      background: linear-gradient(90deg, #0ea5b7, #22d3ee);
+      color: #04222a; border: none; padding: 17px 52px; font-size: 1.25rem;
+      border-radius: 50px; font-weight: 700; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 10px;
+      box-shadow: 0 4px 20px rgba(14,165,183,0.4);
+      transition: transform 0.2s; cursor: pointer;
+    }
+    .video-btn:hover { transform: translateY(-2px); }
+    .text-btn {
+      background: transparent; color: #7ee7de; border: 2px solid rgba(45,212,191,0.45);
+      padding: 14px 48px; font-size: 1.05rem; border-radius: 50px; font-weight: 500;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    }
+    .text-btn:hover { background: rgba(34,211,238,0.12); }
+
+    .tagline { font-size: 1.25rem; color: #c7f5ef; margin-bottom: 35px; font-weight: 500; }
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 40px; }
+    .feature-card { background: rgba(20,45,55,0.55); padding: 22px 14px; border-radius: 16px; color: #b9ece6; border: 1px solid rgba(34,211,238,0.15); }
+    .feature-icon { font-size: 1.5rem; margin-bottom: 8px; }
+    .footer { color: #5d828c; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+  <div class="stars" id="stars"></div>
+  <div class="container">
+    <div class="stars-icon">✧ ✦ ✧</div>
+    <h1>VIBEZZZ</h1>
+    <p class="subtitle">Meet New People. Make Connections. Share Your World.</p>
+
+    <div class="interest-box">
+      <label>🎯 What are you interested in today?</label>
+      <input type="text" id="interestInput" placeholder="e.g. gaming, music, travel, anime, languages…">
+      <div class="chips">
+        <button class="chip" data-value="gaming">🎮 Gaming</button>
+        <button class="chip" data-value="music">🎵 Music</button>
+        <button class="chip" data-value="travel">✈️ Travel</button>
+        <button class="chip" data-value="anime">🌸 Anime</button>
+        <button class="chip" data-value="languages">🌍 Languages</button>
+        <button class="chip" data-value="sports">⚽ Sports</button>
+      </div>
+      <div class="interest-hint">We match you with people who picked the same interest first.</div>
+    </div>
+
+    <div class="buttons">
+      <button class="video-btn" onclick="enterChat('chat.html')">🎥 VIDEO CHAT</button>
+      <button class="text-btn" onclick="enterChat('text.html')">💬 TEXT CHAT</button>
+    </div>
+
+    <p class="tagline">Your Voice Matters. Your Talents Deserve to Be Seen.</p>
+
+    <div class="features">
+      <div class="feature-card"><div class="feature-icon">🗣️</div><div>Share Your Thoughts</div></div>
+      <div class="feature-card"><div class="feature-icon">🤝</div><div>Feel Connected</div></div>
+      <div class="feature-card"><div class="feature-icon">🎨</div><div>Showcase Your Talents</div></div>
+      <div class="feature-card"><div class="feature-icon">⭐</div><div>Grow Your Popularity</div></div>
+    </div>
+
+    <p class="footer">One World. Endless Connections. Unlimited Possibilities.</p>
+  </div>
+
+  <script>
+    const input = document.getElementById('interestInput');
+
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        input.value = chip.dataset.value;
+      });
+    });
+
+    function enterChat(page) {
+      localStorage.setItem('vibezz_interest', input.value.trim());
+      window.location.href = page;
+    }
+
+    const box = document.getElementById('stars');
+    for (let i = 0; i < 80; i++) {
+      const s = document.createElement('div');
+      s.className = 'star';
+      s.style.width = s.style.height = (Math.random() * 3 + 1) + 'px';
+      s.style.left = Math.random() * 100 + '%';
+      s.style.top = Math.random() * 100 + '%';
+      s.style.animationDelay = Math.random() * 3 + 's';
+      box.appendChild(s);
+    }
+  </script>
+</body>
+</html>

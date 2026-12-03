@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VIBEZZZ — Text Chat</title>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #0b1220 0%, #0f2430 50%, #0b1220 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #fff;
+    }
+    .container { max-width: 700px; margin: 0 auto; }
+    .back-link { text-align: center; margin-bottom: 15px; }
+    .back-link a { color: #7ee7de; text-decoration: none; }
+    .back-link a:hover { color: #fff; }
+    h1 { text-align: center; margin-bottom: 5px; font-size: 2rem; letter-spacing: 2px; color: #7ee7de; }
+    .subtitle { text-align: center; color: #86c8c2; margin-bottom: 18px; font-size: 14px; }
+    .my-interest { text-align: center; margin-bottom: 18px; font-size: 14px; color: #67e8f9; }
+
+    .searching-box {
+      background: rgba(20,45,55,0.55);
+      padding: 44px 30px;
+      border-radius: 18px;
+      text-align: center;
+      border: 1px solid rgba(34,211,238,0.18);
+    }
+    .searching-box h2 { margin-bottom: 10px; color: #c7f5ef; }
+    .status-text { color: #67e8f9; margin-bottom: 20px; font-size: 15px; min-height: 22px; }
+    .wait-hint { color: #5d828c; font-size: 12px; margin-top: 14px; }
+    .spinner { width: 48px; height: 48px; border: 4px solid #1c3340; border-top-color: #22d3ee; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 18px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .chat-box {
+      background: rgba(20,45,55,0.55);
+      border: 1px solid rgba(34,211,238,0.18);
+      border-radius: 18px;
+      display: none;
+      flex-direction: column;
+      height: 68vh;
+      overflow: hidden;
+    }
+    .chat-header { padding: 15px 22px; border-bottom: 1px solid rgba(34,211,238,0.18); display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: #67e8f9; }
+    .partner-interest { font-size: 13px; color: #99e6dd; font-weight: 400; }
+    .btn-group { display: flex; gap: 10px; }
+    .chat-messages { flex: 1; padding: 22px; overflow-y: auto; }
+    .message { margin-bottom: 14px; padding: 11px 17px; border-radius: 20px; max-width: 75%; line-height: 1.5; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+    .you { background: linear-gradient(135deg, #0ea5b7, #22d3ee); color: #04222a; margin-left: auto; border-bottom-right-radius: 6px; }
+    .stranger { background: #152833; margin-right: auto; border-bottom-left-radius: 6px; }
+    .system-msg { text-align: center; color: #7fa3ad; font-size: 13px; margin: 10px 0; }
+    .chat-input { display: flex; gap: 10px; padding: 16px 22px; border-top: 1px solid rgba(34,211,238,0.18); }
+    input { flex: 1; padding: 13px 18px; border-radius: 25px; border: 1px solid #1c3340; background: #101c25; color: #fff; font-size: 15px; outline: none; }
+    input::placeholder { color: #5d828c; }
+    button { padding: 13px 24px; border: none; border-radius: 25px; font-size: 15px; font-weight: 600; cursor: pointer; color: #04222a; }
+    #findBtn { background: linear-gradient(135deg, #0ea5b7, #22d3ee); padding: 15px 42px; font-size: 16px; }
+    #sendBtn { background: linear-gradient(135deg, #0ea5b7, #22d3ee); }
+    #nextBtn { background: rgba(245,158,11,0.9); color: #fff; }
+    #stopBtn { background: rgba(239,68,68,0.9); color: #fff; }
+    #reportBtn { background: #15202a; color: #fca5a5; border: 1px solid #5b2330; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="back-link"><a href="index.html">← Back to Home</a></div>
+    <h1>✨ VIBEZZZ ✨</h1>
+    <p class="subtitle">Meet New People. Make Connections. Share Your World.</p>
+    <div class="my-interest" id="myInterestLine"></div>
+
+    <div id="searchingView" class="searching-box">
+      <h2>Find a Text Chat Partner</h2>
+      <p class="status-text" id="searchStatus">Ready to find someone new</p>
+      <button id="findBtn" onclick="findPartner()">🔍 Find Stranger</button>
+      <div class="wait-hint">Matching by your interest first · testing needs 2 browser tabs open</div>
+    </div>
+
+    <div id="chatView" class="chat-box">
+      <div class="chat-header">
+        <span>💬 Stranger <span class="partner-interest" id="partnerInterest"></span></span>
+        <div class="btn-group">
+          <button id="reportBtn" onclick="reportUser()">🚩 Report</button>
+          <button id="nextBtn" onclick="nextStranger()">➡️ Next</button>
+          <button id="stopBtn" onclick="endChat()">⏹️ Stop</button>
+        </div>
+      </div>
+      <div id="messages" class="chat-messages"></div>
+      <div class="chat-input">
+        <input type="text" id="messageInput" placeholder="Type your message…" onkeypress="handleKey(event)">
+        <button id="sendBtn" onclick="sendMessage()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let socket = null;
+    let connected = false;
+    let searching = false;
+    const myInterest = localStorage.getItem('vibezz_interest') || '';
+
+    // Same browser id as the video page, so strikes and bans apply to text chat too
+    let myUid = localStorage.getItem('vibezz_uid');
+    if (!myUid) {
+      myUid = (crypto.randomUUID ? crypto.randomUUID() : 'u-' + Date.now() + '-' + Math.floor(Math.random() * 1e9));
+      localStorage.setItem('vibezz_uid', myUid);
+    }
+
+    document.getElementById('myInterestLine').textContent =
+      myInterest ? '🔥 Your interest: ' + myInterest : 'No interest set — matching anyone';
+
+    function findPartner() {
+      if (searching || connected) return;          // FIX: no double sockets
+      searching = true;
+      document.getElementById('findBtn').disabled = true;
+      document.getElementById('searchStatus').innerHTML = '<div class="spinner"></div>Waiting for a partner…';
+      socket = io();
+
+      socket.on('banned', (data) => {              // FIX: banned users now see why
+        searching = false;
+        document.getElementById('chatView').style.display = 'none';
+        document.getElementById('searchingView').style.display = 'block';
+        document.getElementById('searchStatus').textContent =
+          '🚫 You are banned until ' + new Date(data.until).toLocaleString();
+        document.getElementById('findBtn').disabled = true;
+      });
+
+      socket.on('report-result', (res) => {
+        if (!res || !res.ok) { alert(res && res.message ? res.message : 'Report could not be sent.'); return; }
+        if (res.alreadyBanned) { alert('This user is already banned. Thank you.'); return; }
+        if (res.banned) { alert('Report accepted. This user has been banned for 3 days.'); return; }
+        alert('Report recorded. Strike ' + res.count + ' of 3 for this user.');
+      });
+
+      socket.on('text-matched', (prefs) => {
+        searching = false;
+        connected = true;
+        document.getElementById('searchingView').style.display = 'none';
+        document.getElementById('chatView').style.display = 'flex';
+        document.getElementById('partnerInterest').textContent =
+          (prefs && prefs.interest) ? '· 🔥 likes ' + prefs.interest : '';
+        addSystemMessage('✅ Connected with a stranger — say hello!');
+      });
+      socket.on('text-message', (text) => addMessage(text, 'stranger'));
+      socket.on('partner-disconnected', () => {
+        addSystemMessage('👋 The stranger left the chat — press Next to find someone new');
+        connected = false;
+      });
+
+      socket.emit('find-text-match', { interest: myInterest, uid: myUid });
+    }
+
+    function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim().slice(0, 500);
+      if (!text) return;
+      if (!connected) { addSystemMessage('⚠️ Not connected to a partner'); return; }
+      addMessage(text, 'you');
+      socket.emit('text-message', text);
+      input.value = '';
+    }
+
+    function reportUser() {
+      if (!connected) return;
+      if (confirm('Report this stranger?\n\n3 reports from different chats = a 3-day ban.')) {
+        socket.emit('report', { reason: 'nudity' });
+      }
+    }
+
+    function addMessage(text, sender) {
+      const box = document.getElementById('messages');
+      const el = document.createElement('div');
+      el.className = 'message ' + sender;
+      el.textContent = text;
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function addSystemMessage(text) {
+      const box = document.getElementById('messages');
+      const el = document.createElement('div');
+      el.className = 'system-msg';
+      el.textContent = text;
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function handleKey(e) { if (e.key === 'Enter') sendMessage(); }
+
+    function reset() {
+      if (socket) { try { socket.emit('leave'); socket.disconnect(); } catch (e) {} }
+      socket = null;
+      connected = false;
+      searching = false;
+      document.getElementById('messages').innerHTML = '';
+      document.getElementById('partnerInterest').textContent = '';
+      document.getElementById('chatView').style.display = 'none';
+      document.getElementById('searchingView').style.display = 'block';
+      document.getElementById('searchStatus').textContent = 'Ready to find someone new';
+      document.getElementById('findBtn').disabled = false;
+    }
+
+    function nextStranger() { reset(); findPartner(); }
+    function endChat() { reset(); }
+  </script>
+</body>
+</html>

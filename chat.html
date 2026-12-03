@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VIBEZZZ — Omegle-style Video Chat</title>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script src="vendor/face-api.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0b1220; color: #fff; min-height: 100vh; }
+
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 22px; border-bottom: 1px solid #172833;
+      position: sticky; top: 0; background: #0b1220; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { width: 38px; height: 38px; border-radius: 11px; background: linear-gradient(135deg, #0ea5b7, #22d3ee); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+    .brand h1 { font-size: 24px; font-weight: 800; letter-spacing: 1px; color: #e6fffb; }
+    .brand small { display: block; font-size: 11px; color: #7fa3ad; font-weight: 400; }
+    .online-pill { display: flex; align-items: center; gap: 8px; background: #101c25; border: 1px solid #1c3340; padding: 7px 16px; border-radius: 30px; font-size: 14px; color: #b9e7e2; }
+    .green-dot { width: 9px; height: 9px; background: #34d399; border-radius: 50%; box-shadow: 0 0 8px #34d399; }
+
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 18px 22px; display: flex; gap: 16px; align-items: stretch; }
+
+    /* ---------- LEFT: two videos stacked (Omegle style) ---------- */
+    .left-col { width: 410px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+    .vid {
+      position: relative; aspect-ratio: 4 / 3; background: #0e1922;
+      border: 1px solid #1c3340; border-radius: 12px; overflow: hidden;
+    }
+    .vid video { width: 100%; height: 100%; object-fit: cover; background: #0e1922; }
+    #myVideo { transform: scaleX(-1); }
+    #remoteVideo { display: none; }
+    .vid-tag { position: absolute; top: 10px; left: 10px; z-index: 3; background: rgba(0,0,0,0.65); padding: 5px 13px; border-radius: 18px; font-size: 12px; }
+    .vid-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: #7fa3ad; font-size: 14px; z-index: 2; }
+    .vid-bar { position: absolute; bottom: 0; left: 0; right: 0; height: 36px; z-index: 3; background: rgba(14,25,34,0.94); display: flex; align-items: center; gap: 10px; padding: 0 12px; border-top: 1px solid #1c3340; }
+    .vid-bar .logo-mini { width: 18px; height: 18px; border-radius: 6px; background: #0ea5b7; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #04222a; }
+    .vid-bar .url { font-size: 12px; color: #7fa3ad; white-space: nowrap; }
+    .vid-bar input[type=range] { flex: 1; accent-color: #22d3ee; }
+    .mic-btn { background: rgba(0,0,0,0.55); border: none; color: #fff; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 15px; }
+    .fs-btn { background: none; border: none; color: #b9e7e2; cursor: pointer; font-size: 16px; }
+
+    .controls-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    select { background: #101c25; color: #d9f7f3; border: 1px solid #1c3340; border-radius: 10px; padding: 9px 12px; font-size: 13px; cursor: pointer; outline: none; flex: 1; min-width: 130px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    button.ctrl { border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; flex: 1; }
+    .start-btn { background: linear-gradient(135deg, #0ea5b7, #22d3ee); color: #04222a; }
+    .next-btn { background: rgba(245,158,11,0.92); color: #fff; display: none; }
+    .stop-btn { background: rgba(239,68,68,0.92); color: #fff; display: none; }
+    .report-btn { background: #15202a; color: #fca5a5; border: 1px solid #5b2330; display: none; }
+    button.ctrl:disabled { opacity: .38; cursor: not-allowed; filter: grayscale(.55); pointer-events: none; }
+    #strangerBox.blocked video#remoteVideo { filter: blur(26px) saturate(.3) brightness(.35); }
+    .block-overlay { position: absolute; inset: 0; z-index: 4; display: none; flex-direction: column; gap: 8px; align-items: center; justify-content: center; background: rgba(8,15,20,.74); color: #fca5a5; font-weight: 700; text-align: center; padding: 20px; }
+    #strangerBox.blocked .block-overlay { display: flex; }
+    .block-overlay .small { font-size: 12px; font-weight: 400; color: #fca5a5aa; }
+    .face-status { text-align: center; font-size: 13px; padding: 9px 12px; border-radius: 10px; font-weight: 600; }
+    .face-status.ok { background: rgba(52,211,153,.12); color: #6ee7b7; border: 1px solid rgba(52,211,153,.35); }
+    .face-status.no { background: rgba(239,68,68,.10); color: #fca5a5; border: 1px solid rgba(239,68,68,.35); }
+    .face-status.wait { background: rgba(34,211,238,.10); color: #67e8f9; border: 1px solid rgba(34,211,238,.30); }
+    .interest-chip { background: rgba(20,45,55,0.55); border: 1px solid rgba(34,211,238,0.2); border-radius: 10px; padding: 9px 14px; font-size: 13px; text-align: center; color: #d9f7f3; }
+    .interest-chip b { color: #67e8f9; }
+
+    /* ---------- RIGHT: big text chat panel ---------- */
+    .right-col {
+      flex: 1; display: flex; flex-direction: column;
+      background: #0e1922; border: 1px solid #1c3340; border-radius: 12px; min-height: 580px; overflow: hidden;
+    }
+    .chat-status { padding: 14px 18px; border-bottom: 1px solid #1c3340; }
+    .chat-status .main-line { font-size: 15px; color: #e6fffb; }
+    .chat-status .sub-line { font-size: 13px; color: #67e8f9; margin-top: 4px; }
+    #chatLog { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 9px; }
+    .log-line { font-size: 14px; line-height: 1.5; max-width: 85%; }
+    .log-you { color: #67e8f9; align-self: flex-end; text-align: right; }
+    .log-stranger { color: #e2e8f0; align-self: flex-start; }
+    .log-sys { color: #7fa3ad; font-size: 13px; align-self: center; font-style: italic; text-align: center; }
+    .log-name { font-size: 11px; opacity: 0.7; display: block; margin-bottom: 1px; }
+    .chat-input-row { display: flex; gap: 10px; padding: 12px 14px; border-top: 1px solid #1c3340; align-items: center; }
+    .chat-input-row input { flex: 1; background: #101c25; border: 1px solid #1c3340; border-radius: 24px; padding: 12px 18px; color: #fff; font-size: 14px; outline: none; }
+    .chat-input-row input::placeholder { color: #5d828c; }
+    .send-btn { width: 46px; height: 46px; border-radius: 50%; background: #0ea5b7; border: none; color: #04222a; font-size: 18px; cursor: pointer; flex-shrink: 0; }
+
+    .ad-corner { position: fixed; bottom: 12px; width: 175px; padding: 6px 8px; background: rgba(16,28,37,0.82); border: 1px solid #1c3340; border-radius: 10px; opacity: 0.55; transition: opacity 0.2s; z-index: 8; font-size: 10px; color: #7fa3ad; }
+    .ad-corner:hover { opacity: 0.95; }
+    .ad-left { left: 12px; } .ad-right { right: 12px; }
+    .ad-label { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: #4f747e; margin-bottom: 2px; }
+    .ad-inner { height: 34px; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.3; }
+    .ad-close { position: absolute; top: 2px; right: 4px; background: none; border: none; color: #5d828c; cursor: pointer; font-size: 12px; line-height: 1; }
+    .safety-note { text-align: center; color: #5d828c; font-size: 12px; padding: 12px; }
+
+    .overlay { position: fixed; inset: 0; background: rgba(8,15,20,0.93); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 100; }
+    .spinner { width: 56px; height: 56px; border: 4px solid #1c3340; border-top-color: #22d3ee; border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .overlay button { background: #101c25; color: #fff; border: 1px solid #1c3340; padding: 10px 26px; border-radius: 10px; cursor: pointer; }
+    .wait-hint { color: #7fa3ad; font-size: 13px; text-align: center; max-width: 440px; padding: 0 20px; }
+    .ban-title { font-size: 22px; font-weight: 800; color: #fca5a5; }
+    .ban-line { color: #b9e7e2; font-size: 15px; text-align: center; }
+    .ban-icon { font-size: 46px; }
+
+    @media (max-width: 900px) {
+      .wrap { flex-direction: column; }
+      .left-col { width: 100%; }
+      .right-col { min-height: 420px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="searchOverlay" class="overlay">
+    <div class="spinner"></div>
+    <div style="font-size:18px;color:#b9e7e2;">Finding a random stranger…</div>
+    <div class="wait-hint">Open this page in a second browser tab (or a second device on the same Wi‑Fi) so two people can match. Both sides see their own camera and each other's camera.</div>
+    <button onclick="cancelFind()">Cancel</button>
+  </div>
+
+  <div id="banOverlay" class="overlay">
+    <div class="ban-icon">🚫</div>
+    <div class="ban-title">You are banned from VIBEZZZ</div>
+    <div class="ban-line" id="banReasonLine"></div>
+    <div class="ban-line" id="banTimeLine"></div>
+    <div class="wait-hint">Rule: showing nudes / private parts 3 times results in a 3-day ban. Please be respectful to others.</div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo">💬</div>
+      <div>
+        <h1>VIBEZZZ</h1>
+        <small>Talk to Strangers · Video & Text</small>
+      </div>
+    </div>
+    <div class="online-pill"><span class="green-dot"></span> <span id="onlineCount">10,000+</span> online</div>
+  </header>
+
+  <div class="wrap">
+    <!-- LEFT: stranger on top, you on bottom -->
+    <div class="left-col">
+      <div class="vid" id="strangerBox">
+        <div class="vid-tag">👤 Stranger</div>
+        <video id="remoteVideo" autoplay playsinline></video>
+        <audio id="remoteAudio" autoplay></audio>
+        <div class="vid-hint" id="vidHint">Stranger's video will appear here after you press Start</div>
+        <div class="block-overlay">
+          <div style="font-size:38px">🚫</div>
+          <div>Explicit content blocked</div>
+          <div class="small">Strike recorded · 3 strikes = 3-day ban · VIBEZZZ allows talents and casual talk only</div>
+        </div>
+        <div class="vid-bar">
+          <div class="logo-mini">✦</div>
+          <div class="url">vibezzz.com</div>
+          <input type="range" id="volSlider" min="0" max="1" step="0.1" value="0.8" title="Stranger speaker volume">
+          <button class="fs-btn" onclick="fullscreen(document.getElementById('strangerBox'))" title="Fullscreen stranger">⛶</button>
+        </div>
+      </div>
+
+      <div class="vid">
+        <div class="vid-tag">📷 You (live preview)</div>
+        <video id="myVideo" autoplay muted playsinline></video>
+        <div class="vid-bar">
+          <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Mute / unmute mic">🎤</button>
+          <div class="url">your camera</div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <select id="countrySel">
+          <option value="all">🌐 All Countries</option>
+          <option value="MY">🇲🇾 Malaysia</option>
+          <option value="SG">🇸🇬 Singapore</option>
+          <option value="US">🇺🇸 USA</option>
+          <option value="GB">🇬🇧 United Kingdom</option>
+          <option value="IN">🇮🇳 India</option>
+          <option value="ID">🇮🇩 Indonesia</option>
+          <option value="PH">🇵🇭 Philippines</option>
+          <option value="TH">🇹🇭 Thailand</option>
+        </select>
+        <select id="genderSel">
+          <option value="both">👫 Everyone</option>
+          <option value="female">👩 Female</option>
+          <option value="male">👨 Male</option>
+        </select>
+      </div>
+
+      <div class="face-status wait" id="faceStatus">⏳ Loading face check…</div>
+      <div class="btn-row">
+        <button type="button" class="ctrl start-btn" id="startBtn" onclick="findPartner()" disabled>🔍 Start</button>
+        <button class="ctrl next-btn" id="nextBtn" onclick="nextPartner()">➡️ Next</button>
+        <button class="ctrl stop-btn" id="stopBtn" onclick="stopChat()">⏹ Stop</button>
+        <button class="ctrl report-btn" id="reportBtn" onclick="reportUser()">⚠️ Report</button>
+      </div>
+
+      <div class="interest-chip" id="interestChip">Your interest: <b>not set</b></div>
+    </div>
+
+    <!-- RIGHT: Omegle-style conversation panel -->
+    <div class="right-col">
+      <div class="chat-status">
+        <div class="main-line" id="statusMain">✨ You're now chatting with a random stranger. Say something!</div>
+        <div class="sub-line" id="statusSub">Waiting for someone to connect…</div>
+      </div>
+      <div id="chatLog"></div>
+      <div class="chat-input-row">
+        <input type="text" id="msgInput" placeholder="Say something to the stranger…" onkeypress="handleKey(event)">
+        <button class="send-btn" onclick="sendText()" title="Send">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="safety-note">🚫 No nudity · 1-second face scan required to start · Face, body and legs are fine · Anyone reported for nudity 3 times gets banned for 3 days</p>
+
+  <div class="ad-corner ad-left">
+    <button class="ad-close" onclick="this.parentElement.style.display='none'">×</button>
+    <div class="ad-label">Sponsor</div>
+    <div class="ad-inner">Your small ad here</div>
+  </div>
+  <div class="ad-corner ad-right">
+    <button class="ad-close" onclick="this.parentElement.style.display='none'">×</button>
+    <div class="ad-label">Sponsor</div>
+    <div class="ad-inner">Your small ad here</div>
+  </div>
+
+  <script>
+    let socket = io();
+    let partnerId = null, pendingCandidates = [];
+    let iceServers = [{ urls: ['stun:stun.l.google.com:19302'] }];
+    fetch('/ice').then(r => r.json()).then(j => { iceServers = j; }).catch(() => {});
+    let myStream = null;
+    let pc = null;
+    let micOn = true;
+    let busy = false;
+
+    // ---------- Face gate: Start only unlocks when a face is detected ----------
+    let faceFound = false, faceReady = false, detecting = false, missCount = 0;
+    // tries the local folder first, then the CDN copy
+    const FACE_MODEL_URLS = ['models/', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/'];
+    let faceLoopStarted = false;
+    const SCAN_MS = 1000;            // face must stay visible this long to be verified
+    let faceSince = 0, autoSearch = false;
+
+    // Automatic explicit-content watcher on the stranger's video
+    let nsfwModel = null, nsfwTried = false, nsfwBusy = false;
+    let nsfwHits = 0, lastAutoReport = 0;
+    let inCall = false; // true after matching — face gate no longer enforced
+    const NSFW_MODEL_URL = 'https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@master/models/mobilenet_v2/';
+
+    const FLAGS = { MY:'🇲🇾 Malaysia', SG:'🇸🇬 Singapore', US:'🇺🇸 USA', GB:'🇬🇧 United Kingdom',
+                    IN:'🇮🇳 India', ID:'🇮🇩 Indonesia', PH:'🇵🇭 Philippines', TH:'🇹🇭 Thailand', all:'🌍 Anywhere' };
+    const myInterest = localStorage.getItem('vibezz_interest') || '';
+    document.getElementById('interestChip').innerHTML = 'Your interest: <b>' + (myInterest ? '🔥 ' + myInterest : 'not set (add it on the home page)') + '</b>';
+
+    // Stable browser identity used for moderation strikes / bans
+    let myUid = localStorage.getItem('vibezz_uid');
+    if (!myUid) {
+      myUid = (crypto.randomUUID ? crypto.randomUUID() : 'u-' + Date.now() + '-' + Math.floor(Math.random() * 1e9));
+      localStorage.setItem('vibezz_uid', myUid);
+    }
+    let bannedUntil = 0;
+
+    socket.on('online-count', (n) => {
+      document.getElementById('onlineCount').textContent = (10000 + n).toLocaleString() + '+';
+    });
+
+    // ---------- Moderation: bans and reports ----------
+    socket.on('banned', showBan);
+    socket.on('report-result', handleReportResult);
+
+    function showBan(data) {
+      bannedUntil = data.until;
+      busy = false;
+      document.getElementById('searchOverlay').style.display = 'none';
+      document.getElementById('banOverlay').style.display = 'flex';
+      const reasonText = data.reason === 'nudity' ? 'nudity / private parts shown' : (data.reason || 'repeated violations');
+      document.getElementById('banReasonLine').textContent = 'Reason: ' + reasonText;
+      const ms = Math.max(0, data.until - Date.now());
+      const days = Math.max(1, Math.ceil(ms / 86400000));
+      document.getElementById('banTimeLine').textContent =
+        'Banned for about ' + days + ' more day(s) · free again on ' + new Date(data.until).toLocaleString();
+      ['startBtn', 'nextBtn', 'stopBtn', 'reportBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = true;
+      });
+    }
+
+    function handleReportResult(res) {
+      if (!res || !res.ok) { alert(res && res.message ? res.message : 'Report could not be sent.'); return; }
+      if (res.auto) return; // automatic watcher — no popup
+      if (res.alreadyBanned) { alert('🚫 This user is already banned. Thank you for reporting.'); return; }
+      if (res.banned) { alert('🚫 Report accepted. This user has been banned for 3 days.'); return; }
+      alert('⚠️ Report recorded (nudity). Strike ' + res.count + ' of 3 — one more report bans this user for 3 days.');
+    }
+
+    // ---------- Your own camera (bottom-left video) ----------
+    async function initCamera() {
+      try {
+        myStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        document.getElementById('myVideo').srcObject = myStream;
+        addSys('📷 Your camera and microphone are on. Press Start.');
+      } catch (e) {
+        console.error('Camera error:', e);
+        document.getElementById('statusSub').textContent = '❌ Allow camera + microphone in your browser (use http://localhost:3000)';
+        addSys('❌ Camera/mic blocked — allow it in the browser address bar, then refresh.');
+      }
+    }
+
+    function toggleMic() {
+      if (!myStream) return;
+      micOn = !micOn;
+      myStream.getAudioTracks().forEach(t => t.enabled = micOn);
+      document.getElementById('micBtn').textContent = micOn ? '🎤' : '🔇';
+    }
+
+    // Lock the Start button whenever no face is present (and not already in a call)
+    function refreshLock() {
+      const b = document.getElementById('startBtn');
+      if (!b) return;
+      b.disabled = !(faceFound && !inCall);
+    }
+
+    document.getElementById('volSlider').addEventListener('input', (e) => {
+      const v = parseFloat(e.target.value);
+      document.getElementById('remoteVideo').volume = v;
+      document.getElementById('remoteAudio').volume = v;
+    });
+
+    // ---------- Face detection gate ----------
+    function setFaceUI(state, text) {
+      const el = document.getElementById('faceStatus');
+      el.className = 'face-status ' + state;
+      el.textContent = text;
+    }
+
+    // Face gate: Start (and Next) only work while YOUR FACE is visible in the camera.
+    // Covered camera, dark picture or pointing at something else = locked.
+    // It is only enforced BEFORE a match - during the call you can show anything.
+    function loadScript(src) {
+      return new Promise((res, rej) => {
+        const s = document.createElement('script');
+        s.src = src; s.onload = res; s.onerror = () => rej(new Error('failed ' + src));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function initFaceCheck() {
+      faceFound = false;
+      refreshLock();
+      if (!myStream) { setFaceUI('no', '⚠ Allow camera + microphone, then refresh the page'); return; }
+      setFaceUI('wait', '⏳ Loading face check…');
+      // Library: local vendor/ copy first, CDN copy as fallback
+      if (typeof faceapi === 'undefined') {
+        try { await loadScript('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js'); } catch (e) {}
+      }
+      if (typeof faceapi === 'undefined') {
+        setFaceUI('no', '⚠ Face library not found (vendor/face-api.min.js missing and CDN unreachable) — retrying in 10s…');
+        setTimeout(initFaceCheck, 10000);
+        return;
+      }
+      let loaded = false;
+      for (const url of FACE_MODEL_URLS) {
+        try { await faceapi.nets.tinyFaceDetector.loadFromUri(url); loaded = true; break; }
+        catch (err) { console.warn('Face model failed from', url, err); }
+      }
+      if (loaded) {
+        faceReady = true;
+        setFaceUI('wait', '🔍 Show your face to the camera — Start unlocks after a 1-second face scan');
+        if (!faceLoopStarted) { faceLoopStarted = true; setInterval(detectFace, 300); }
+      } else {
+        setFaceUI('no', '⚠ Face model could not load (local models/ and CDN both failed) — retrying in 10s…');
+        setTimeout(initFaceCheck, 10000);
+      }
+    }
+
+    // One fresh detection right now (used when Start / Next is pressed)
+    async function faceNow() {
+      if (!faceReady || !myStream) return false;
+      const video = document.getElementById('myVideo');
+      try {
+        const det = await faceapi.detectSingleFace(
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.3 }));
+        return faceOk(det, video);
+      } catch (e) { return false; }
+    }
+
+    // Simple face-presence gate: no human face box = Start locked.
+    // A torso/body alone does not produce a face box, so it stays blocked.
+    function faceOk(det, video) {
+      if (!det || typeof det.score !== 'number' || !det.box) return false;
+      if (det.score < 0.3) return false;
+      const vw = video.videoWidth || 320;
+      const vh = video.videoHeight || 240;
+      const bw = det.box.width / vw;
+      const bh = det.box.height / vh;
+      if (bw < 0.08 || bh < 0.08 || bw > 0.98 || bh > 0.98) return false;
+      const ratio = det.box.width / det.box.height;
+      if (ratio < 0.4 || ratio > 2) return false;
+      const cy = (det.box.y + det.box.height / 2) / vh;
+      return cy <= 0.92;
+    }
+
+    async function detectFace() {
+      if (detecting || !faceReady || !myStream || document.hidden) return;
+      if (inCall) return; // enforced only BEFORE a match; during the call anything goes
+      const video = document.getElementById('myVideo');
+      detecting = true;
+      try {
+        const det = await faceapi.detectSingleFace(
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.3 }));
+        const now = Date.now();
+        if (faceOk(det, video)) {
+          missCount = 0;
+          if (!faceSince) faceSince = now;
+          if (!faceFound) {
+            if (now - faceSince >= SCAN_MS) {
+              faceFound = true;                       // verified after 1 s of continuous face
+              refreshLock();
+              setFaceUI('ok', '✓ Face verified — you can press Start');
+              if (autoSearch) { autoSearch = false; detecting = false; findPartner(true); return; }
+            } else {
+              const left = Math.max(1, Math.ceil((SCAN_MS - (now - faceSince)) / 1000));
+              setFaceUI('wait', '🔍 Scanning your face… hold still for ' + left + 's');
+            }
+          }
+        } else {
+          missCount++;
+          if (missCount >= 2) {                       // ~0.6 s without a face: scan starts over
+            faceSince = 0;
+            if (faceFound) { faceFound = false; refreshLock(); }
+            const sc = det && typeof det.score === 'number' ? det.score.toFixed(2) : 'none';
+            setFaceUI('no', '⚠ No face detected (score ' + sc + ') — show your face, not covered, not pointing elsewhere');
+          }
+        }
+      } catch (e) { console.warn('Face detect error:', e); }
+      detecting = false;
+    }
+
+    // After Next / Stop the scan has to be done again before the next search
+    function startScanThenSearch() {
+      faceFound = false; faceSince = 0; missCount = 0; autoSearch = true;
+      refreshLock();
+      document.getElementById('statusSub').textContent = 'Show your face — searching starts after the 1-second scan';
+      setFaceUI('wait', '🔍 Scanning your face… hold still for 1s');
+    }
+
+    // ---------- Automatic nudity/explicit-content watcher ----------
+    async function initNsfw() {
+      if (nsfwTried) return;
+      nsfwTried = true;
+      try {
+        if (typeof nsfwjs === 'undefined') throw new Error('nsfwjs library missing');
+        nsfwModel = await nsfwjs.load(NSFW_MODEL_URL);
+        setInterval(checkNsfw, 4000);
+      } catch (err) {
+        console.warn('NSFW watcher unavailable:', err);
+        addSys('ℹ️ Auto explicit-content watcher offline; manual Report button still active.');
+      }
+    }
+
+    async function checkNsfw() {
+      if (!nsfwModel || nsfwBusy) return;
+      const video = document.getElementById('remoteVideo');
+      if (video.style.display === 'none' || !video.videoWidth) return;
+      nsfwBusy = true;
+      try {
+        const c = document.createElement('canvas');
+        c.width = 224; c.height = 224;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(video, 0, 0, 224, 224);
+        const preds = await nsfwModel.classify(c);
+        const score = {};
+        preds.forEach(p => score[p.className] = p.probability);
+        const explicit = (score['Porn'] || 0) + (score['Hentai'] || 0);
+
+        const box = document.getElementById('strangerBox');
+        if (explicit > 0.85) {
+          box.classList.add('blocked');           // instant blur + warning panel
+          nsfwHits++;
+          addSys('⚠️ Explicit content blocked (' + nsfwHits + '/3 before an automatic report)');
+          const now = Date.now();
+          if (nsfwHits >= 3 && now - lastAutoReport > 8000) {
+            lastAutoReport = now;
+            nsfwHits = 0;
+            socket.emit('report', { reason: 'nudity-auto', auto: true });
+            addSys('🚫 Automatic report sent — this user reaches the 3-strike ban.');
+          }
+        } else if (explicit < 0.25) {
+          box.classList.remove('blocked');
+          if (nsfwHits > 0) nsfwHits--;
+        }
+      } catch (e) { /* ignore frame errors */ }
+      nsfwBusy = false;
+    }
+
+    // ---------- Matchmaking ----------
+    async function findPartner(auto) {
+      if (busy) return;
+      if (bannedUntil && Date.now() < bannedUntil) {
+        showBan({ until: bannedUntil, reason: 'nudity' });
+        return;
+      }
+      if (!faceFound) {
+        setFaceUI('wait', '🔍 Face scan needed first — show your face for 1 second');
+        return;
+      }
+      busy = true;                       // blocks double-clicks while checking
+      const ok = await faceNow();        // last fresh check right before searching
+      if (!ok) {
+        busy = false;
+        faceFound = false; faceSince = 0;
+        refreshLock();
+        if (auto) autoSearch = true;
+        setFaceUI('no', '⚠ Show your face in the camera to continue (not covered, not pointing elsewhere)');
+        document.getElementById('statusSub').textContent = 'Show your face for 1 second to continue';
+        return;
+      }
+      refreshLock();
+      document.getElementById('searchOverlay').style.display = 'flex';
+      document.getElementById('statusSub').textContent = 'Searching for a stranger with a similar interest…';
+      socket.emit('find-match', {
+        country: document.getElementById('countrySel').value,
+        gender: document.getElementById('genderSel').value,
+        interest: myInterest,
+        uid: myUid
+      });
+    }
+
+    socket.on('matched', (data) => {
+      busy = false;
+      document.getElementById('searchOverlay').style.display = 'none';
+      const p = data.partnerPrefs || {};
+      document.getElementById('statusMain').textContent = "✨ You're now chatting with a random stranger. Say something!";
+      document.getElementById('statusSub').textContent =
+        (p.country ? (FLAGS[p.country] || FLAGS.all) + ' · ' : '') +
+        (p.interest ? '🔥 likes: ' + p.interest : 'no interest tag');
+      addSys('🤝 Matched with a stranger. Building the video link…');
+      document.getElementById('startBtn').style.display = 'none';
+      document.getElementById('nextBtn').style.display = 'inline-block';
+      document.getElementById('stopBtn').style.display = 'inline-block';
+      document.getElementById('reportBtn').style.display = 'inline-block';
+      inCall = true; // meeting started: stop enforcing the face gate
+      nsfwHits = 0;  // FIX: strikes must not carry over to the next stranger
+      partnerId = data.partnerId || null;
+      if (myStream) myStream.getVideoTracks().forEach(t => { t.enabled = true; });
+      createPeer(data.initiator);
+      initNsfw();
+    });
+
+    socket.on('video-message', (text) => addLog(text, 'stranger'));
+
+    socket.on('partner-disconnected', () => {
+      closePeer();
+      inCall = false;
+      document.getElementById('remoteVideo').style.display = 'none';
+      document.getElementById('remoteAudio').srcObject = null;
+      document.getElementById('vidHint').style.display = 'flex';
+      document.getElementById('statusMain').textContent = '👋 The stranger left the chat';
+      document.getElementById('statusSub').textContent = 'Press ➡️ Next to find someone new';
+      addSys('Stranger disconnected.');
+    });
+
+    function cancelFind() {
+      busy = false;
+      autoSearch = false;
+      inCall = false;
+      document.getElementById('searchOverlay').style.display = 'none';
+      socket.emit('leave');
+      document.getElementById('statusSub').textContent = 'You disconnected — press Start';
+    }
+
+    // ---------- WebRTC direct video (Omegle-style P2P) ----------
+    function createPeer(initiator) {
+      closePeer();
+      pc = new RTCPeerConnection({ iceServers });
+      if (myStream) myStream.getTracks().forEach(t => pc.addTrack(t, myStream));
+
+      pc.onicecandidate = (e) => {
+        if (e.candidate) socket.emit('rtc-signal', { data: { candidate: e.candidate } });
+      };
+
+      pc.ontrack = (e) => {
+        if (e.track.kind === 'video') {
+          const el = document.getElementById('remoteVideo');
+          el.srcObject = e.streams[0] || new MediaStream([e.track]);
+          el.style.display = 'block';
+          el.play().catch(() => {});
+          document.getElementById('vidHint').style.display = 'none';
+          addSys('📹 Stranger video received.');
+        } else if (e.track.kind === 'audio') {
+          const au = document.getElementById('remoteAudio');
+          au.srcObject = new MediaStream([e.track]);
+          au.play().catch(() => {});
+        }
+      };
+
+      let lastState = '';
+      pc.onconnectionstatechange = () => {
+        if (!pc) return;
+        const s = pc.connectionState;
+        if (s === lastState) return;
+        lastState = s;
+        if (s === 'connected' || s === 'completed') addSys('🔗 Video link connected.');
+        if (s === 'failed' || s === 'disconnected') {
+          document.getElementById('statusSub').textContent = '⚠️ Video link weak or blocked — same Wi‑Fi / localhost connects best. Press Next to retry.';
+          addSys('⚠️ Video link ' + s + '. Press Next to retry.');
+        }
+        if (s === 'checking') addSys('… negotiating video with the stranger…');
+      };
+
+      if (initiator) {
+        pc.createOffer()
+          .then(offer => pc.setLocalDescription(offer))
+          .then(() => socket.emit('rtc-signal', { data: { sdp: pc.localDescription } }))
+          .catch(err => console.error('Offer error:', err));
+      }
+    }
+
+    socket.on('rtc-signal', async (msg) => {
+      if (!pc || !msg || !msg.data) return;
+      if (partnerId && msg.from !== partnerId) return; // stale signal from an old partner
+      const data = msg.data;
+      try {
+        if (data.sdp) {
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          // FIX: flush candidates that arrived before the remote description
+          const queued = pendingCandidates; pendingCandidates = [];
+          for (const cand of queued) { try { await pc.addIceCandidate(cand); } catch (e) {} }
+          if (data.sdp.type === 'offer') {
+            await pc.setLocalDescription(await pc.createAnswer());
+            socket.emit('rtc-signal', { data: { sdp: pc.localDescription } });
+          }
+        } else if (data.candidate) {
+          const cand = new RTCIceCandidate(data.candidate);
+          if (pc.remoteDescription && pc.remoteDescription.type) await pc.addIceCandidate(cand);
+          else pendingCandidates.push(cand);
+        }
+      } catch (err) { console.error('Signal error:', err); }
+    });
+
+    function closePeer() {
+      pendingCandidates = [];
+      if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+      const box = document.getElementById('strangerBox');
+      if (box) box.classList.remove('blocked');
+    }
+
+    // ---------- Conversation log (Omegle style) ----------
+    function addLog(text, who) {
+      const list = document.getElementById('chatLog');
+      const el = document.createElement('div');
+      el.className = 'log-line log-' + who;
+      const name = document.createElement('span');
+      name.className = 'log-name';
+      name.textContent = who === 'you' ? 'You' : 'Stranger';
+      el.appendChild(name);
+      el.appendChild(document.createTextNode(text));
+      list.appendChild(el);
+      list.scrollTop = list.scrollHeight;
+    }
+    function addSys(text) {
+      const list = document.getElementById('chatLog');
+      const el = document.createElement('div');
+      el.className = 'log-line log-sys';
+      el.textContent = text;
+      list.appendChild(el);
+      list.scrollTop = list.scrollHeight;
+    }
+    function sendText() {
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+      addLog(text, 'you');
+      socket.emit('video-message', text);
+      input.value = '';
+    }
+    function handleKey(e) { if (e.key === 'Enter') sendText(); }
+
+    function reportUser() {
+      const ok = confirm('Report this stranger for showing nudes / private parts?\n\n3 such reports = a 3-day ban for that user.');
+      if (!ok) return;
+      socket.emit('report', { reason: 'nudity' });
+    }
+
+    // ---------- Next / Stop ----------
+    function nextPartner() {
+      if (autoSearch) return; // already waiting for the face scan
+      socket.emit('leave');
+      closePeer();
+      inCall = false;
+      document.getElementById('remoteVideo').style.display = 'none';
+      document.getElementById('remoteAudio').srcObject = null;
+      document.getElementById('vidHint').style.display = 'flex';
+      document.getElementById('chatLog').innerHTML = '';
+      addSys('Scanning your face before finding a new stranger…');
+      startScanThenSearch();
+    }
+
+    function stopChat() {
+      socket.emit('leave');
+      closePeer();
+      inCall = false;
+      document.getElementById('remoteVideo').style.display = 'none';
+      document.getElementById('remoteAudio').srcObject = null;
+      document.getElementById('vidHint').style.display = 'flex';
+      document.getElementById('chatLog').innerHTML = '';
+      document.getElementById('startBtn').style.display = 'inline-block';
+      document.getElementById('nextBtn').style.display = 'none';
+      document.getElementById('stopBtn').style.display = 'none';
+      document.getElementById('reportBtn').style.display = 'none';
+      document.getElementById('statusMain').textContent = '✨ Press Start to talk to a random stranger';
+      document.getElementById('statusSub').textContent = 'You disconnected.';
+      addSys('You stopped the chat.');
+      busy = false;
+      autoSearch = false; faceFound = false; faceSince = 0;
+      refreshLock();
+    }
+
+    function fullscreen(el) { if (el && el.requestFullscreen) el.requestFullscreen(); }
+    window.addEventListener('load', async () => {
+      await initCamera();
+      initFaceCheck();
+    });
+  </script>
+</body>
+</html>
