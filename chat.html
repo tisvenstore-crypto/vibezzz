@@ -382,7 +382,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       const video = document.getElementById('myVideo');
       try {
         const det = await faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.3 }));
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 192, scoreThreshold: 0.25 }));
         return faceOk(det, video);
       } catch (e) { return false; }
     }
@@ -391,7 +391,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     // A torso/body alone does not produce a face box, so it stays blocked.
     function faceOk(det, video) {
       if (!det || typeof det.score !== 'number' || !det.box) return false;
-      if (det.score < 0.3) return false;
+      if (det.score < 0.25) return false;
       const vw = video.videoWidth || 320;
       const vh = video.videoHeight || 240;
       const bw = det.box.width / vw;
@@ -405,6 +405,10 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
 
     // Gives the phone time to react to taps between face checks
     // (fast while scanning, slow once verified)
+    function withTimeout(p, ms) {
+      return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('detection timed out')), ms))]);
+    }
+
     async function faceLoop() {
       while (true) {
         try { await detectFace(); } catch (e) {}
@@ -418,8 +422,8 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       const video = document.getElementById('myVideo');
       detecting = true;
       try {
-        const det = await faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.3 }));
+        const det = await withTimeout(faceapi.detectSingleFace(
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 192, scoreThreshold: 0.25 })), 5000);
         const now = Date.now();
         if (faceOk(det, video)) {
           missCount = 0;
@@ -444,7 +448,10 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
             setFaceUI('no', '⚠ No face detected (score ' + sc + ') — show your face, not covered, not pointing elsewhere');
           }
         }
-      } catch (e) { console.warn('Face detect error:', e); }
+      } catch (e) {
+        console.warn('Face detect error:', e);
+        if (!faceFound) setFaceUI('no', '⚠ Face check error: ' + (e && e.message ? e.message : e) + ' — retrying…');
+      }
       detecting = false;
     }
 
