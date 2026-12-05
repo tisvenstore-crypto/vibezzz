@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VIBEZZZ — Omegle-style Video Chat</title>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -258,9 +259,9 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     let busy = false;
 
     // ---------- Face gate: Start only unlocks when a face is detected ----------
-    let faceFound = true, faceReady = false, detecting = false, missCount = 0;
+    let faceFound = false, faceReady = false, detecting = false, missCount = 0;
     // tries the local folder first, then the CDN copy
-    const FACE_MODEL_URLS = ['models/', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/'];
+    const FACE_MODEL_URLS = ['https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/'];
     let faceLoopStarted = false;
     const SCAN_MS = 300;             // face must stay visible this long to be verified
     let faceSince = 0, autoSearch = false;
@@ -364,7 +365,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       });
     }
 
-    async function initFaceCheck_disabled() {
+    async function initFaceCheck() {
       faceFound = false;
       refreshLock();
       setFaceUI('wait', '⏳ Loading face check…');
@@ -398,7 +399,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       const video = document.getElementById('myVideo');
       try {
         const det = await faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.12 }));
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.10 }));
         return faceOk(det, video);
       } catch (e) { return false; }
     }
@@ -406,16 +407,9 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     // Simple face-presence gate: no human face box = Start locked.
     // A torso/body alone does not produce a face box, so it stays blocked.
     function faceOk(det, video) {
-      if (!det || typeof det.score !== 'number' || !det.box) return false;
-      if (det.score < 0.25) return false;
-      const vw = video.videoWidth || 320;
-      const vh = video.videoHeight || 240;
-      const bw = det.box.width / vw;
-      const bh = det.box.height / vh;
-      if (bw < 0.08 || bh < 0.08 || bw > 0.98 || bh > 0.98) return false;
-      const ratio = det.box.width / det.box.height;
-      if (ratio < 0.4 || ratio > 2) return false;
-      return true; // allow face at any vertical position
+      // Very permissive — just needs any face with a minimal confidence score
+      if (!det || typeof det.score !== 'number') return false;
+      return det.score >= 0.10;
     }
 
     // Gives the phone time to react to taps between face checks
@@ -438,7 +432,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       detecting = true;
       try {
         const det = await withTimeout(faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.12 })), 5000);
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.10 })), 5000);
         const now = Date.now();
         if (faceOk(det, video)) {
           missCount = 0;
@@ -536,7 +530,11 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
         showBan({ until: bannedUntil, reason: 'nudity' });
         return;
       }
-      busy = true; faceFound = true;
+      if (!faceFound) {
+        setFaceUI('wait', '🔍 Show your face to the camera first');
+        return;
+      }
+      busy = true;
       setVidLoading(true, 'Finding a random stranger…');
       document.getElementById('statusSub').textContent = 'Searching for a stranger with a similar interest…';
       socket.emit('find-match', {
@@ -755,7 +753,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
 
     function fullscreen(el) { if (el && el.requestFullscreen) el.requestFullscreen(); }
     window.addEventListener('load', async () => {
-      setFaceUI('ok', '✓ Ready — press Start');
+      initFaceCheck();
       await initCamera();
     });
   </script>
