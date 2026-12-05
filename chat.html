@@ -190,7 +190,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
 
       <div class="face-status wait" id="faceStatus">⏳ Loading face check…</div>
       <div class="btn-row">
-        <button type="button" class="ctrl start-btn" id="startBtn" onclick="findPartner()" disabled>🔍 Start</button>
+        <button type="button" class="ctrl start-btn" id="startBtn" onclick="findPartner()">🔍 Start</button>
         <button class="ctrl next-btn" id="nextBtn" onclick="nextPartner()">➡️ Next</button>
         <button class="ctrl stop-btn" id="stopBtn" onclick="stopChat()">⏹ Stop</button>
         <button class="ctrl report-btn" id="reportBtn" onclick="reportUser()">⚠️ Report</button>
@@ -344,7 +344,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     function refreshLock() {
       const b = document.getElementById('startBtn');
       if (!b) return;
-      b.disabled = !(faceFound && !inCall);
+      b.disabled = false; // face check is informational only, not a gate
     }
 
     document.getElementById('volSlider').addEventListener('input', (e) => {
@@ -463,9 +463,9 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
           }
         } else {
           missCount++;
-          if (missCount >= 4) {                       // ~0.8 s without a face: scan starts over
+          if (missCount >= 10) {                      // ~2s without a face: scan starts over
             faceSince = 0;
-            if (faceFound) { faceFound = false; refreshLock(); }
+            if (faceFound && !inCall) { faceFound = false; refreshLock(); }
             const sc = det && typeof det.score === 'number' ? det.score.toFixed(2) : 'none';
             setFaceUI('no', '⚠ No face detected (score ' + sc + ') — show your face, not covered, not pointing elsewhere');
           }
@@ -549,22 +549,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
         showBan({ until: bannedUntil, reason: 'nudity' });
         return;
       }
-      if (!faceFound) {
-        setFaceUI('wait', '🔍 Face scan needed first — show your face for 1 second');
-        return;
-      }
-      busy = true;                       // blocks double-clicks while checking
-      const ok = await faceNow();        // last fresh check right before searching
-      if (!ok) {
-        busy = false;
-        faceFound = false; faceSince = 0;
-        refreshLock();
-        if (auto) autoSearch = true;
-        setFaceUI('no', '⚠ Show your face in the camera to continue (not covered, not pointing elsewhere)');
-        document.getElementById('statusSub').textContent = 'Show your face for 1 second to continue';
-        return;
-      }
-      refreshLock();
+      busy = true;
       setVidLoading(true, 'Finding a random stranger…');
       document.getElementById('statusSub').textContent = 'Searching for a stranger with a similar interest…';
       socket.emit('find-match', {
@@ -742,12 +727,22 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       setVidLoading(false);
       inCall = false;
       autoSearch = false;
+      busy = false;
       document.getElementById('remoteVideo').style.display = 'none';
       document.getElementById('remoteAudio').srcObject = null;
       document.getElementById('vidHint').style.display = 'flex';
       document.getElementById('chatLog').innerHTML = '';
-      faceFound = true; // skip re-scan on Next
-      findPartner(true);
+      // Skip face re-scan entirely — user already proved their face to start
+      faceFound = true; faceSince = Date.now(); missCount = 0;
+      setVidLoading(true, 'Finding a new stranger…');
+      document.getElementById('statusSub').textContent = 'Searching for a new stranger…';
+      socket.emit('find-match', {
+        country: document.getElementById('countrySel').value,
+        gender: document.getElementById('genderSel').value,
+        interest: myInterest,
+        uid: myUid
+      });
+      busy = true;
     }
 
     function stopChat() {
@@ -764,10 +759,10 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       document.getElementById('stopBtn').style.display = 'none';
       document.getElementById('reportBtn').style.display = 'none';
       document.getElementById('statusMain').textContent = '✨ Press Start to talk to a random stranger';
-      document.getElementById('statusSub').textContent = 'You disconnected.';
+      document.getElementById('statusSub').textContent = 'You disconnected — show your face then press Start.';
       addSys('You stopped the chat.');
       busy = false;
-      autoSearch = false; faceFound = false; faceSince = 0;
+      autoSearch = false; faceFound = false; faceSince = 0; missCount = 0;
       refreshLock();
     }
 
