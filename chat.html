@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VIBEZZZ — Omegle-style Video Chat</title>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-  <script src="face-api.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -188,7 +186,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
         </select>
       </div>
 
-      <div class="face-status wait" id="faceStatus">⏳ Loading face check…</div>
+      <!-- face check removed -->
       <div class="btn-row">
         <button type="button" class="ctrl start-btn" id="startBtn" onclick="findPartner()">🔍 Start</button>
         <button class="ctrl next-btn" id="nextBtn" onclick="nextPartner()">➡️ Next</button>
@@ -260,7 +258,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     let busy = false;
 
     // ---------- Face gate: Start only unlocks when a face is detected ----------
-    let faceFound = false, faceReady = false, detecting = false, missCount = 0;
+    let faceFound = true, faceReady = false, detecting = false, missCount = 0;
     // tries the local folder first, then the CDN copy
     const FACE_MODEL_URLS = ['models/', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/'];
     let faceLoopStarted = false;
@@ -366,7 +364,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       });
     }
 
-    async function initFaceCheck() {
+    async function initFaceCheck_disabled() {
       faceFound = false;
       refreshLock();
       setFaceUI('wait', '⏳ Loading face check…');
@@ -538,7 +536,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
         showBan({ until: bannedUntil, reason: 'nudity' });
         return;
       }
-      busy = true;
+      busy = true; faceFound = true;
       setVidLoading(true, 'Finding a random stranger…');
       document.getElementById('statusSub').textContent = 'Searching for a stranger with a similar interest…';
       socket.emit('find-match', {
@@ -757,7 +755,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
 
     function fullscreen(el) { if (el && el.requestFullscreen) el.requestFullscreen(); }
     window.addEventListener('load', async () => {
-      initFaceCheck();          // starts loading the face model right away
+      setFaceUI('ok', '✓ Ready — press Start');
       await initCamera();
     });
   </script>
