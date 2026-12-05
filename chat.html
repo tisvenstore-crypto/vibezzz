@@ -254,7 +254,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     // tries the local folder first, then the CDN copy
     const FACE_MODEL_URLS = ['models/', 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/'];
     let faceLoopStarted = false;
-    const SCAN_MS = 1000;            // face must stay visible this long to be verified
+    const SCAN_MS = 300;             // face must stay visible this long to be verified
     let faceSince = 0, autoSearch = false;
 
     // Automatic explicit-content watcher on the stranger's video
@@ -381,7 +381,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       }
       if (loaded) {
         faceReady = true;
-        setFaceUI('wait', '🔍 Show your face to the camera — Start unlocks after a 1-second face scan');
+        setFaceUI('wait', '🔍 Show your face to the camera — Start unlocks instantly');
         if (!faceLoopStarted) { faceLoopStarted = true; faceLoop(); }
       } else {
         setFaceUI('no', '⚠ Face model could not load (local models/ and CDN both failed) — retrying in 10s…');
@@ -395,7 +395,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       const video = document.getElementById('myVideo');
       try {
         const det = await faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 192, scoreThreshold: 0.25 }));
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.18 }));
         return faceOk(det, video);
       } catch (e) { return false; }
     }
@@ -436,7 +436,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       detecting = true;
       try {
         const det = await withTimeout(faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 192, scoreThreshold: 0.25 })), 5000);
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.18 })), 5000);
         const now = Date.now();
         if (faceOk(det, video)) {
           missCount = 0;
@@ -727,17 +727,18 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
 
     // ---------- Next / Stop ----------
     function nextPartner() {
-      if (autoSearch) return; // already waiting for the face scan
+      if (busy) return;
       socket.emit('leave');
       closePeer();
       setVidLoading(false);
       inCall = false;
+      autoSearch = false;
       document.getElementById('remoteVideo').style.display = 'none';
       document.getElementById('remoteAudio').srcObject = null;
       document.getElementById('vidHint').style.display = 'flex';
       document.getElementById('chatLog').innerHTML = '';
-      addSys('Scanning your face before finding a new stranger…');
-      startScanThenSearch();
+      faceFound = true; // skip re-scan on Next
+      findPartner(true);
     }
 
     function stopChat() {
