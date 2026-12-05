@@ -305,10 +305,6 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       const days = Math.max(1, Math.ceil(ms / 86400000));
       document.getElementById('banTimeLine').textContent =
         'Banned for about ' + days + ' more day(s) · free again on ' + new Date(data.until).toLocaleString();
-      ['startBtn', 'nextBtn', 'stopBtn', 'reportBtn'].forEach(id => {
-        const b = document.getElementById(id);
-        if (b) b.disabled = true;
-      });
     }
 
     function handleReportResult(res) {
@@ -343,8 +339,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     // Lock the Start button whenever no face is present (and not already in a call)
     function refreshLock() {
       const b = document.getElementById('startBtn');
-      if (!b) return;
-      b.disabled = false; // face check is informational only, not a gate
+      if (b) b.disabled = false; // always enabled
     }
 
     document.getElementById('volSlider').addEventListener('input', (e) => {
@@ -477,13 +472,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       detecting = false;
     }
 
-    // After Next / Stop the scan has to be done again before the next search
-    function startScanThenSearch() {
-      faceFound = false; faceSince = 0; missCount = 0; autoSearch = true;
-      refreshLock();
-      document.getElementById('statusSub').textContent = 'Show your face — searching starts after the 1-second scan';
-      setFaceUI('wait', '🔍 Scanning your face… hold still for 1s');
-    }
+    function startScanThenSearch() { findPartner(true); } // face gate removed
 
     // ---------- Automatic nudity/explicit-content watcher ----------
     async function initNsfw() {
