@@ -405,7 +405,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       const video = document.getElementById('myVideo');
       try {
         const det = await faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.18 }));
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.12 }));
         return faceOk(det, video);
       } catch (e) { return false; }
     }
@@ -422,8 +422,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       if (bw < 0.08 || bh < 0.08 || bw > 0.98 || bh > 0.98) return false;
       const ratio = det.box.width / det.box.height;
       if (ratio < 0.4 || ratio > 2) return false;
-      const cy = (det.box.y + det.box.height / 2) / vh;
-      return cy <= 0.92;
+      return true; // allow face at any vertical position
     }
 
     // Gives the phone time to react to taps between face checks
@@ -446,7 +445,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       detecting = true;
       try {
         const det = await withTimeout(faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.18 })), 5000);
+          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.12 })), 5000);
         const now = Date.now();
         if (faceOk(det, video)) {
           missCount = 0;
@@ -464,7 +463,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
           }
         } else {
           missCount++;
-          if (missCount >= 2) {                       // ~0.6 s without a face: scan starts over
+          if (missCount >= 4) {                       // ~0.8 s without a face: scan starts over
             faceSince = 0;
             if (faceFound) { faceFound = false; refreshLock(); }
             const sc = det && typeof det.score === 'number' ? det.score.toFixed(2) : 'none';
