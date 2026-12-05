@@ -95,6 +95,11 @@
   </div>
 
   <script>
+    // ── Age gate: redirect back if not verified ──
+    if (sessionStorage.getItem('vibezz_age_ok') !== '1') {
+      window.location.replace('index.html');
+    }
+
     let socket = null;
     let connected = false;
     let searching = false;

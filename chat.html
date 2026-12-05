@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VIBEZZZ — Omegle-style Video Chat</title>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-  <script src="vendor/face-api.min.js"></script>
+  <script src="face-api.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
   <style>
@@ -215,18 +215,31 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
 
   <p class="safety-note">🚫 No nudity · 1-second face scan required to start · Face, body and legs are fine · Anyone reported for nudity 3 times gets banned for 3 days</p>
 
-  <div class="ad-corner ad-left">
-    <button class="ad-close" onclick="this.parentElement.style.display='none'">×</button>
-    <div class="ad-label">Sponsor</div>
-    <div class="ad-inner">Your small ad here</div>
+  <!-- ══════════════════════════════════════════
+       AD SLOTS — paste your ad network code here
+       Recommended: PropellerAds or A-Ads
+       ══════════════════════════════════════════ -->
+  <div class="ad-corner ad-left" id="adSlotLeft">
+    <button class="ad-close" onclick="this.parentElement.style.display='none'" title="Close ad">×</button>
+    <div class="ad-label">Ad</div>
+    <div class="ad-inner" id="adInnerLeft">
+      <!-- PASTE LEFT AD CODE HERE -->
+    </div>
   </div>
-  <div class="ad-corner ad-right">
-    <button class="ad-close" onclick="this.parentElement.style.display='none'">×</button>
-    <div class="ad-label">Sponsor</div>
-    <div class="ad-inner">Your small ad here</div>
+  <div class="ad-corner ad-right" id="adSlotRight">
+    <button class="ad-close" onclick="this.parentElement.style.display='none'" title="Close ad">×</button>
+    <div class="ad-label">Ad</div>
+    <div class="ad-inner" id="adInnerRight">
+      <!-- PASTE RIGHT AD CODE HERE -->
+    </div>
   </div>
 
   <script>
+    // ── Age gate: redirect back if not verified ──
+    if (sessionStorage.getItem('vibezz_age_ok') !== '1') {
+      window.location.replace('index.html');
+    }
+
     let socket = io();
     let partnerId = null, pendingCandidates = [];
     let iceServers = [{ urls: ['stun:stun.l.google.com:19302'] }];
@@ -248,7 +261,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     let nsfwModel = null, nsfwTried = false, nsfwBusy = false;
     let nsfwHits = 0, lastAutoReport = 0;
     let inCall = false; // true after matching — face gate no longer enforced
-    const NSFW_MODEL_URL = 'https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@master/models/mobilenet_v2/';
+    const NSFW_MODEL_URL = 'https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@2.4.0/models/mobilenet_v2/';
 
     const FLAGS = { MY:'🇲🇾 Malaysia', SG:'🇸🇬 Singapore', US:'🇺🇸 USA', GB:'🇬🇧 United Kingdom',
                     IN:'🇮🇳 India', ID:'🇮🇩 Indonesia', PH:'🇵🇭 Philippines', TH:'🇹🇭 Thailand', all:'🌍 Anywhere' };
@@ -357,7 +370,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
         try { await loadScript('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js'); } catch (e) {}
       }
       if (typeof faceapi === 'undefined') {
-        setFaceUI('no', '⚠ Face library not found (vendor/face-api.min.js missing and CDN unreachable) — retrying in 10s…');
+        setFaceUI('no', '⚠ Face library not found (face-api.min.js missing and CDN unreachable) — retrying in 10s…');
         setTimeout(initFaceCheck, 10000);
         return;
       }
