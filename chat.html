@@ -258,7 +258,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     let busy = false;
 
     // ---------- Face gate (browser built-in FaceDetector) ----------
-    let faceFound = false;
+    let faceFound = true;
     let faceCheckInterval = null;
 
     function setFaceUI(state, text) {
@@ -286,26 +286,30 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       const video = document.getElementById('myVideo');
       setFaceUI('wait', '📷 Show your face to start');
 
+      let noFaceSince = 0;
       faceCheckInterval = setInterval(async () => {
         if (inCall) return; // don't check during a call
         if (!video.videoWidth) return;
         try {
           const faces = await detector.detect(video);
+          const now = Date.now();
           if (faces.length > 0) {
+            noFaceSince = 0;
             if (!faceFound) {
               faceFound = true;
               refreshLock();
-              setFaceUI('ok', '✓ Face detected — press Start!');
             }
+            setFaceUI('ok', '✓ Face detected — press Start!');
           } else {
-            if (faceFound) {
+            if (!noFaceSince) noFaceSince = now;
+            setFaceUI('no', '⚠ Show your face to the camera');
+            // Only lock after 3 seconds of no face
+            if (now - noFaceSince > 3000) {
               faceFound = false;
               refreshLock();
             }
-            setFaceUI('no', '⚠ No face detected — show your face');
           }
         } catch(e) {
-          // On error, allow start
           faceFound = true;
           refreshLock();
           setFaceUI('ok', '✓ Ready — press Start');
