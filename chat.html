@@ -595,7 +595,31 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       setFaceUI('wait', '📷 Show your face to start');
     }
 
-    function fullscreen(el) { if (el && el.requestFullscreen) el.requestFullscreen(); }
+    // ---------- Your own camera ----------
+    async function initCamera() {
+      try {
+        myStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: true
+        });
+        document.getElementById('myVideo').srcObject = myStream;
+        addSys('📷 Camera and microphone are on. Press Start.');
+      } catch (e) {
+        console.error('Camera error:', e);
+        document.getElementById('statusSub').textContent = '❌ Allow camera + microphone in your browser';
+        setFaceUI('no', '⚠ Allow camera + microphone, then refresh');
+        addSys('❌ Camera/mic blocked — allow it in the browser address bar, then refresh.');
+      }
+    }
+
+    function toggleMic() {
+      if (!myStream) return;
+      micOn = !micOn;
+      myStream.getAudioTracks().forEach(t => t.enabled = micOn);
+      document.getElementById('micBtn').textContent = micOn ? '🎤' : '🔇';
+    }
+
+        function fullscreen(el) { if (el && el.requestFullscreen) el.requestFullscreen(); }
     window.addEventListener('load', async () => {
       await initCamera();
       startFaceLoop();
