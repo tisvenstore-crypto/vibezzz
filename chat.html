@@ -524,19 +524,15 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     }
 
     // ---------- Matchmaking ----------
-    async function findPartner(auto) {
+    function findPartner(auto) {
       if (busy) return;
       if (bannedUntil && Date.now() < bannedUntil) {
         showBan({ until: bannedUntil, reason: 'nudity' });
         return;
       }
-      if (!faceFound) {
-        setFaceUI('wait', '🔍 Show your face to the camera first');
-        return;
-      }
       busy = true;
       setVidLoading(true, 'Finding a random stranger…');
-      document.getElementById('statusSub').textContent = 'Searching for a stranger with a similar interest…';
+      document.getElementById('statusSub').textContent = 'Searching for a stranger…';
       socket.emit('find-match', {
         country: document.getElementById('countrySel').value,
         gender: document.getElementById('genderSel').value,
