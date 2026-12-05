@@ -375,8 +375,12 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     }
 
     // ---------- Matchmaking ----------
+    let findTimeout = null;
     function findPartner(auto) {
-      if (busy) return;
+      // Clear busy so re-clicking Start always works
+      busy = false;
+      clearTimeout(findTimeout);
+
       if (bannedUntil && Date.now() < bannedUntil) {
         showBan({ until: bannedUntil, reason: 'nudity' });
         return;
@@ -390,6 +394,14 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
         interest: myInterest,
         uid: myUid
       });
+      // Safety reset — if no match after 30s, allow clicking Start again
+      findTimeout = setTimeout(() => {
+        if (busy) {
+          busy = false;
+          setVidLoading(false);
+          document.getElementById('statusSub').textContent = 'No one found — try again!';
+        }
+      }, 30000);
     }
 
     socket.on('matched', (data) => {
