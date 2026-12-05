@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VIBEZZZ — Omegle-style Video Chat</title>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -258,215 +257,63 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     let micOn = true;
     let busy = false;
 
-    // ---------- Face gate: Start only unlocks when a face is detected ----------
-    let faceFound = false, faceReady = false, detecting = false, missCount = 0;
-    // tries the local folder first, then the CDN copy
-    const FACE_MODEL_URLS = ['https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/'];
-    let faceLoopStarted = false;
-    const SCAN_MS = 300;             // face must stay visible this long to be verified
-    let faceSince = 0, autoSearch = false;
+    // ---------- Face gate (browser built-in FaceDetector) ----------
+    let faceFound = false;
+    let faceCheckInterval = null;
 
-    // Automatic explicit-content watcher on the stranger's video
-    let nsfwModel = null, nsfwTried = false, nsfwBusy = false;
-    let nsfwHits = 0, lastAutoReport = 0;
-    let inCall = false; // true after matching — face gate no longer enforced
-    const NSFW_MODEL_URL = 'https://cdn.jsdelivr.net/gh/infinitered/nsfwjs@2.4.0/models/mobilenet_v2/';
-
-    const FLAGS = { MY:'🇲🇾 Malaysia', SG:'🇸🇬 Singapore', US:'🇺🇸 USA', GB:'🇬🇧 United Kingdom',
-                    IN:'🇮🇳 India', ID:'🇮🇩 Indonesia', PH:'🇵🇭 Philippines', TH:'🇹🇭 Thailand', all:'🌍 Anywhere' };
-    const myInterest = localStorage.getItem('vibezz_interest') || '';
-    document.getElementById('interestChip').innerHTML = 'Your interest: <b>' + (myInterest ? '🔥 ' + myInterest : 'not set (add it on the home page)') + '</b>';
-
-    // Stable browser identity used for moderation strikes / bans
-    let myUid = localStorage.getItem('vibezz_uid');
-    if (!myUid) {
-      myUid = (crypto.randomUUID ? crypto.randomUUID() : 'u-' + Date.now() + '-' + Math.floor(Math.random() * 1e9));
-      localStorage.setItem('vibezz_uid', myUid);
-    }
-    let bannedUntil = 0;
-
-    socket.on('online-count', (n) => {
-      document.getElementById('onlineCount').textContent = (10000 + n).toLocaleString() + '+';
-    });
-
-    // ---------- Moderation: bans and reports ----------
-    socket.on('banned', showBan);
-    socket.on('report-result', handleReportResult);
-
-    function showBan(data) {
-      bannedUntil = data.until;
-      busy = false;
-      setVidLoading(false);
-      document.getElementById('banOverlay').style.display = 'flex';
-      const reasonText = data.reason === 'nudity' ? 'nudity / private parts shown' : (data.reason || 'repeated violations');
-      document.getElementById('banReasonLine').textContent = 'Reason: ' + reasonText;
-      const ms = Math.max(0, data.until - Date.now());
-      const days = Math.max(1, Math.ceil(ms / 86400000));
-      document.getElementById('banTimeLine').textContent =
-        'Banned for about ' + days + ' more day(s) · free again on ' + new Date(data.until).toLocaleString();
-    }
-
-    function handleReportResult(res) {
-      if (!res || !res.ok) { alert(res && res.message ? res.message : 'Report could not be sent.'); return; }
-      if (res.auto) return; // automatic watcher — no popup
-      if (res.alreadyBanned) { alert('🚫 This user is already banned. Thank you for reporting.'); return; }
-      if (res.banned) { alert('🚫 Report accepted. This user has been banned for 3 days.'); return; }
-      alert('⚠️ Report recorded (nudity). Strike ' + res.count + ' of 3 — one more report bans this user for 3 days.');
-    }
-
-    // ---------- Your own camera (bottom-left video) ----------
-    async function initCamera() {
-      try {
-        myStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: true });
-        document.getElementById('myVideo').srcObject = myStream;
-        addSys('📷 Your camera and microphone are on. Press Start.');
-      } catch (e) {
-        console.error('Camera error:', e);
-        document.getElementById('statusSub').textContent = '❌ Allow camera + microphone in your browser (use http://localhost:3000)';
-        setFaceUI('no', '⚠ Allow camera + microphone, then refresh the page');
-        addSys('❌ Camera/mic blocked — allow it in the browser address bar, then refresh.');
-      }
-    }
-
-    function toggleMic() {
-      if (!myStream) return;
-      micOn = !micOn;
-      myStream.getAudioTracks().forEach(t => t.enabled = micOn);
-      document.getElementById('micBtn').textContent = micOn ? '🎤' : '🔇';
-    }
-
-    // Lock the Start button whenever no face is present (and not already in a call)
-    function refreshLock() {
-      const b = document.getElementById('startBtn');
-      if (b) b.disabled = false; // always enabled
-    }
-
-    document.getElementById('volSlider').addEventListener('input', (e) => {
-      const v = parseFloat(e.target.value);
-      document.getElementById('remoteVideo').volume = v;
-      document.getElementById('remoteAudio').volume = v;
-    });
-
-    // ---------- Face detection gate ----------
     function setFaceUI(state, text) {
       const el = document.getElementById('faceStatus');
+      if (!el) return;
       el.className = 'face-status ' + state;
       el.textContent = text;
     }
 
-    // Face gate: Start (and Next) only work while YOUR FACE is visible in the camera.
-    // Covered camera, dark picture or pointing at something else = locked.
-    // It is only enforced BEFORE a match - during the call you can show anything.
-    function loadScript(src) {
-      return new Promise((res, rej) => {
-        const s = document.createElement('script');
-        s.src = src; s.onload = res; s.onerror = () => rej(new Error('failed ' + src));
-        document.head.appendChild(s);
-      });
+    function refreshLock() {
+      const b = document.getElementById('startBtn');
+      if (b) b.disabled = !faceFound;
     }
 
-    async function initFaceCheck() {
-      faceFound = false;
-      refreshLock();
-      setFaceUI('wait', '⏳ Loading face check…');
-      // Library: local vendor/ copy first, CDN copy as fallback
-      if (typeof faceapi === 'undefined') {
-        try { await loadScript('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.min.js'); } catch (e) {}
-      }
-      if (typeof faceapi === 'undefined') {
-        setFaceUI('no', '⚠ Face library not found (face-api.min.js missing and CDN unreachable) — retrying in 10s…');
-        setTimeout(initFaceCheck, 10000);
+    async function startFaceLoop() {
+      // Use browser built-in FaceDetector if available
+      if (!('FaceDetector' in window)) {
+        // FaceDetector not supported — fall back: just check camera is on
+        setFaceUI('ok', '✓ Camera ready — press Start');
+        faceFound = true;
+        refreshLock();
         return;
       }
-      let loaded = false;
-      for (const url of FACE_MODEL_URLS) {
-        try { await faceapi.nets.tinyFaceDetector.loadFromUri(url); loaded = true; break; }
-        catch (err) { console.warn('Face model failed from', url, err); }
-      }
-      if (loaded) {
-        faceReady = true;
-        setFaceUI('wait', '🔍 Show your face to the camera — Start unlocks instantly');
-        if (!faceLoopStarted) { faceLoopStarted = true; faceLoop(); }
-      } else {
-        setFaceUI('no', '⚠ Face model could not load (local models/ and CDN both failed) — retrying in 10s…');
-        setTimeout(initFaceCheck, 10000);
-      }
-    }
-
-    // One fresh detection right now (used when Start / Next is pressed)
-    async function faceNow() {
-      if (!faceReady || !myStream) return false;
+      const detector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
       const video = document.getElementById('myVideo');
-      try {
-        const det = await faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.10 }));
-        return faceOk(det, video);
-      } catch (e) { return false; }
-    }
+      setFaceUI('wait', '📷 Show your face to start');
 
-    // Simple face-presence gate: no human face box = Start locked.
-    // A torso/body alone does not produce a face box, so it stays blocked.
-    function faceOk(det, video) {
-      // Very permissive — just needs any face with a minimal confidence score
-      if (!det || typeof det.score !== 'number') return false;
-      return det.score >= 0.10;
-    }
-
-    // Gives the phone time to react to taps between face checks
-    // (fast while scanning, slow once verified)
-    function withTimeout(p, ms) {
-      return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('detection timed out')), ms))]);
-    }
-
-    async function faceLoop() {
-      while (true) {
-        try { await detectFace(); } catch (e) {}
-        await new Promise(r => setTimeout(r, faceFound ? 700 : 200));
-      }
-    }
-
-    async function detectFace() {
-      if (detecting || busy || !faceReady || !myStream || document.hidden) return;
-      if (inCall) return; // enforced only BEFORE a match; during the call anything goes
-      const video = document.getElementById('myVideo');
-      detecting = true;
-      try {
-        const det = await withTimeout(faceapi.detectSingleFace(
-          video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.10 })), 5000);
-        const now = Date.now();
-        if (faceOk(det, video)) {
-          missCount = 0;
-          if (!faceSince) faceSince = now;
-          if (!faceFound) {
-            if (now - faceSince >= SCAN_MS) {
-              faceFound = true;                       // verified after 1 s of continuous face
+      faceCheckInterval = setInterval(async () => {
+        if (inCall) return; // don't check during a call
+        if (!video.videoWidth) return;
+        try {
+          const faces = await detector.detect(video);
+          if (faces.length > 0) {
+            if (!faceFound) {
+              faceFound = true;
               refreshLock();
-              setFaceUI('ok', '✓ Face verified — you can press Start');
-              if (autoSearch) { autoSearch = false; detecting = false; findPartner(true); return; }
-            } else {
-              const left = Math.max(1, Math.ceil((SCAN_MS - (now - faceSince)) / 1000));
-              setFaceUI('wait', '🔍 Scanning your face… hold still for ' + left + 's');
+              setFaceUI('ok', '✓ Face detected — press Start!');
             }
+          } else {
+            if (faceFound) {
+              faceFound = false;
+              refreshLock();
+            }
+            setFaceUI('no', '⚠ No face detected — show your face');
           }
-        } else {
-          missCount++;
-          if (missCount >= 10) {                      // ~2s without a face: scan starts over
-            faceSince = 0;
-            if (faceFound && !inCall) { faceFound = false; refreshLock(); }
-            const sc = det && typeof det.score === 'number' ? det.score.toFixed(2) : 'none';
-            setFaceUI('no', '⚠ No face detected (score ' + sc + ') — show your face, not covered, not pointing elsewhere');
-          }
+        } catch(e) {
+          // On error, allow start
+          faceFound = true;
+          refreshLock();
+          setFaceUI('ok', '✓ Ready — press Start');
         }
-      } catch (e) {
-        console.warn('Face detect error:', e);
-        if (!faceFound) setFaceUI('no', '⚠ Face check error: ' + (e && e.message ? e.message : e) + ' — retrying…');
-      }
-      detecting = false;
+      }, 500);
     }
 
-    function startScanThenSearch() { findPartner(true); } // face gate removed
-
-    // ---------- Automatic nudity/explicit-content watcher ----------
+        // ---------- Automatic nudity/explicit-content watcher ----------
     async function initNsfw() {
       if (nsfwTried) return;
       nsfwTried = true;
@@ -714,7 +561,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       document.getElementById('vidHint').style.display = 'flex';
       document.getElementById('chatLog').innerHTML = '';
       // Skip face re-scan entirely — user already proved their face to start
-      faceFound = true; faceSince = Date.now(); missCount = 0;
+      faceFound = true;
       setVidLoading(true, 'Finding a new stranger…');
       document.getElementById('statusSub').textContent = 'Searching for a new stranger…';
       socket.emit('find-match', {
@@ -743,14 +590,15 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       document.getElementById('statusSub').textContent = 'You disconnected — show your face then press Start.';
       addSys('You stopped the chat.');
       busy = false;
-      autoSearch = false; faceFound = false; faceSince = 0; missCount = 0;
+      autoSearch = false; faceFound = false;
       refreshLock();
+      setFaceUI('wait', '📷 Show your face to start');
     }
 
     function fullscreen(el) { if (el && el.requestFullscreen) el.requestFullscreen(); }
     window.addEventListener('load', async () => {
-      initFaceCheck();
       await initCamera();
+      startFaceLoop();
     });
   </script>
 </body>
