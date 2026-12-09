@@ -154,8 +154,14 @@
       });
       socket.on('text-message', (text) => addMessage(text, 'stranger'));
       socket.on('partner-disconnected', () => {
-        addSystemMessage('👋 The stranger left the chat — press Next to find someone new');
+        if (!connected) return;
         connected = false;
+        document.getElementById('messages').innerHTML = '';
+        document.getElementById('partnerInterest').textContent = '';
+        addSystemMessage('👋 The stranger skipped — finding someone new…');
+        // Automatically look for the next person instead of waiting for Next
+        searching = true;
+        socket.emit('find-text-match', { interest: myInterest, uid: myUid });
       });
 
       socket.emit('find-text-match', { interest: myInterest, uid: myUid });

@@ -456,6 +456,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
     socket.on('video-message', (text) => addLog(text, 'stranger'));
 
     socket.on('partner-disconnected', () => {
+      const wasInCall = inCall;
       document.getElementById('startBtn').classList.remove('pressed');
       closePeer();
       setVidLoading(false);
@@ -463,9 +464,20 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       document.getElementById('remoteVideo').style.display = 'none';
       document.getElementById('remoteAudio').srcObject = null;
       document.getElementById('vidHint').style.display = 'flex';
-      document.getElementById('statusMain').textContent = '👋 The stranger left the chat';
-      document.getElementById('statusSub').textContent = 'Press ➡️ Next to find someone new';
-      addSys('Stranger disconnected.');
+
+      if (wasInCall && !busy) {
+        // Stranger skipped or left → automatically search for the next person
+        document.getElementById('chatLog').innerHTML = '';
+        document.getElementById('nextBtn').style.display = 'none';
+        document.getElementById('reportBtn').style.display = 'none';
+        document.getElementById('statusMain').textContent = '🔎 The stranger skipped — finding someone new…';
+        addSys('Stranger left. Searching for the next person automatically…');
+        findPartner();
+      } else {
+        document.getElementById('statusMain').textContent = '👋 The stranger left the chat';
+        document.getElementById('statusSub').textContent = 'Press ➡️ Next to find someone new';
+        addSys('Stranger disconnected.');
+      }
     });
 
     function cancelFind() {
@@ -474,7 +486,12 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       inCall = false;
       setVidLoading(false);
       socket.emit('leave');
-      document.getElementById('statusSub').textContent = 'You disconnected — press Start';
+      document.getElementById('startBtn').style.display = 'inline-block';
+      document.getElementById('nextBtn').style.display = 'none';
+      document.getElementById('stopBtn').style.display = 'none';
+      document.getElementById('reportBtn').style.display = 'none';
+      document.getElementById('statusMain').textContent = '✨ Press Start to talk to a random stranger';
+      document.getElementById('statusSub').textContent = 'You disconnected.';
     }
 
     // ---------- WebRTC direct video (Omegle-style P2P) ----------
