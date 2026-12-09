@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VIBEZZZ — Omegle-style Video Chat</title>
+  <title>VIBEZZZ — Video Chat</title>
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
@@ -28,7 +28,7 @@
 
     .wrap { max-width: 1200px; margin: 0 auto; padding: 18px 22px; display: flex; gap: 16px; align-items: stretch; }
 
-    /* ---------- LEFT: two videos stacked (Omegle style) ---------- */
+    /* ---------- LEFT: two videos stacked ---------- */
     .left-col { width: 410px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
     .vid {
       position: relative; aspect-ratio: 4 / 3; background: #120d24;
@@ -203,7 +203,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       <div class="interest-chip" id="interestChip">Your interest: <b>not set</b></div>
     </div>
 
-    <!-- RIGHT: Omegle-style conversation panel -->
+    <!-- RIGHT: conversation panel -->
     <div class="right-col">
       <div class="chat-status">
         <div class="main-line" id="statusMain">✨ You're now chatting with a random stranger. Say something!</div>
@@ -494,7 +494,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       document.getElementById('statusSub').textContent = 'You disconnected.';
     }
 
-    // ---------- WebRTC direct video (Omegle-style P2P) ----------
+    // ---------- WebRTC direct video (peer-to-peer) ----------
     function createPeer(initiator) {
       closePeer();
       pc = new RTCPeerConnection({ iceServers });
@@ -572,7 +572,7 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       if (box) box.classList.remove('blocked');
     }
 
-    // ---------- Conversation log (Omegle style) ----------
+    // ---------- Conversation log ----------
     function addLog(text, who) {
       const list = document.getElementById('chatLog');
       const el = document.createElement('div');
