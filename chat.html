@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VIBEZZZ — Video Chat</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA2NCA2NCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnJyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agb2Zmc2V0PScwJyBzdG9wLWNvbG9yPScjZmY0ZDhkJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjYTg1NWY3Jy8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9JzY0JyBoZWlnaHQ9JzY0JyByeD0nMTUnIGZpbGw9J3VybCgjZyknLz48cGF0aCBkPSdNMzIgMTMuNSBMMzcuNiAyOC40IEw1MiAzMiBMMzcuNiAzNS42IEwzMiA1MC41IEwyNi40IDM1LjYgTDEyIDMyIEwyNi40IDI4LjQgWicgZmlsbD0nI2ZmZmZmZicvPjwvc3ZnPg==">
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/nsfwjs@2.4.2/dist/nsfwjs.min.js"></script>
@@ -87,12 +88,9 @@
     .chat-input-row input::placeholder { color: #8d7fae; }
     .send-btn { width: 46px; height: 46px; border-radius: 50%; background: #ff4d8d; border: none; color: #ffffff; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 
-    .ad-corner { position: fixed; bottom: 12px; width: 175px; padding: 6px 8px; background: rgba(16,10,32,0.85); border: 1px solid rgba(255,255,255,0.09); border-radius: 10px; opacity: 0.55; transition: opacity 0.2s; z-index: 8; font-size: 10px; color: #a99cc4; }
-    .ad-corner:hover { opacity: 0.95; }
-    .ad-left { left: 12px; } .ad-right { right: 12px; }
-    .ad-label { font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: #8d7fae; margin-bottom: 2px; }
-    .ad-inner { height: 34px; display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.3; }
-    .ad-close { position: absolute; top: 2px; right: 4px; background: none; border: none; color: #8d7fae; cursor: pointer; font-size: 12px; line-height: 1; }
+    .ad-card { margin-top: 16px; padding: 10px; background: rgba(16,10,32,0.85); border: 1px solid rgba(255,255,255,0.09); border-radius: 12px; text-align: center; }
+    .ad-card .ad-label { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: #8d7fae; margin-bottom: 6px; }
+    .ad-card .ad-inner { overflow: hidden; }
     .safety-note { text-align: center; color: #8d7fae; font-size: 12px; padding: 12px; }
 
     .overlay { position: fixed; inset: 0; background: rgba(6,3,14,0.93); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; z-index: 100; }
@@ -201,6 +199,18 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
       </div>
 
       <div class="interest-chip" id="interestChip">Your interest: <b>not set</b></div>
+
+      <div class="ad-card">
+        <div class="ad-label">Advertisement</div>
+        <div class="ad-inner">
+          <!-- BEGIN AADS AD UNIT 2465066 -->
+          <div style="width: 100%;margin: auto;position: relative; z-index: 99998;">
+            <iframe data-aa='2465066' src='//acceptable.a-ads.com/2465066/?size=Adaptive'
+                    style='border:0; padding:0; width:100%; height:150px; overflow:hidden;display: block;margin: auto'></iframe>
+          </div>
+          <!-- END AADS AD UNIT 2465066 -->
+        </div>
+      </div>
     </div>
 
     <!-- RIGHT: conversation panel -->
@@ -218,35 +228,6 @@ button, select, input { touch-action: manipulation; -webkit-tap-highlight-color:
   </div>
 
   <p class="safety-note">🚫 No nudity · Camera and mic turn on when you press Start · Face, body and legs are fine · Anyone reported for nudity 3 times gets banned for 3 days</p>
-
-  <!-- ══════════════════════════════════════════
-       AD SLOTS — paste your ad network code here
-       Recommended: PropellerAds or A-Ads
-       ══════════════════════════════════════════ -->
-  <div class="ad-corner ad-left" id="adSlotLeft">
-    <button class="ad-close" onclick="this.parentElement.style.display='none'" title="Close ad">×</button>
-    <div class="ad-label">Ad</div>
-    <div class="ad-inner" id="adInnerLeft">
-      <!-- BEGIN AADS AD UNIT 2464436 -->
-<div style="width:100%;margin:auto;position:relative;z-index:99998;">
-  <iframe data-aa='2464436' src='//acceptable.a-ads.com/2464436/?size=Adaptive'
-    style='border:0;padding:0;width:100%;height:auto;overflow:hidden;display:block;margin:auto'></iframe>
-</div>
-<!-- END AADS AD UNIT 2464436 -->
-    </div>
-  </div>
-  <div class="ad-corner ad-right" id="adSlotRight">
-    <button class="ad-close" onclick="this.parentElement.style.display='none'" title="Close ad">×</button>
-    <div class="ad-label">Ad</div>
-    <div class="ad-inner" id="adInnerRight">
-      <!-- BEGIN AADS AD UNIT 2464436 -->
-<div style="width:100%;margin:auto;position:relative;z-index:99998;">
-  <iframe data-aa='2464436' src='//acceptable.a-ads.com/2464436/?size=Adaptive'
-    style='border:0;padding:0;width:100%;height:auto;overflow:hidden;display:block;margin:auto'></iframe>
-</div>
-<!-- END AADS AD UNIT 2464436 -->
-    </div>
-  </div>
 
   <script>
     // ── Age gate: redirect back if not verified ──

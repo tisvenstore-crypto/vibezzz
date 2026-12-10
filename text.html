@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VIBEZZZ — Text Chat</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA2NCA2NCc+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSdnJyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agb2Zmc2V0PScwJyBzdG9wLWNvbG9yPScjZmY0ZDhkJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjYTg1NWY3Jy8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9JzY0JyBoZWlnaHQ9JzY0JyByeD0nMTUnIGZpbGw9J3VybCgjZyknLz48cGF0aCBkPSdNMzIgMTMuNSBMMzcuNiAyOC40IEw1MiAzMiBMMzcuNiAzNS42IEwzMiA1MC41IEwyNi40IDM1LjYgTDEyIDMyIEwyNi40IDI4LjQgWicgZmlsbD0nI2ZmZmZmZicvPjwvc3ZnPg==">
   <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -66,6 +67,8 @@
     #nextBtn { background: rgba(245,158,11,0.9); color: #fff; }
     #stopBtn { background: rgba(239,68,68,0.9); color: #fff; }
     #reportBtn { background: #180f2e; color: #fca5a5; border: 1px solid #5b2330; }
+    .ad-card { margin-top: 18px; padding: 10px; background: rgba(255,255,255,0.045); border: 1px solid rgba(255,122,184,0.22); border-radius: 14px; text-align: center; }
+    .ad-card .ad-label { font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: #8d7fae; margin-bottom: 6px; }
   </style>
 </head>
 <body>
@@ -96,6 +99,16 @@
         <input type="text" id="messageInput" placeholder="Type your message…" onkeypress="handleKey(event)">
         <button id="sendBtn" onclick="sendMessage()">Send</button>
       </div>
+    </div>
+
+    <div class="ad-card">
+      <div class="ad-label">Advertisement</div>
+      <!-- BEGIN AADS AD UNIT 2465066 -->
+      <div style="width: 100%;margin: auto;position: relative; z-index: 99998;">
+        <iframe data-aa='2465066' src='//acceptable.a-ads.com/2465066/?size=Adaptive'
+                style='border:0; padding:0; width:100%; height:150px; overflow:hidden;display: block;margin: auto'></iframe>
+      </div>
+      <!-- END AADS AD UNIT 2465066 -->
     </div>
   </div>
 
